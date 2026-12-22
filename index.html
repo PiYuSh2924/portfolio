@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Piyush Sharma: software that finds its way</title>
+  <meta name="description" content="Piyush Sharma, M.Tech student at MANIT Bhopal. Drone search planning for wildlife detection, a live 3D globe, a hand-tracked browser game and a search algorithm visualizer, plus a map of every skill and the projects that used it.">
+  <meta name="author" content="Piyush Sharma">
+  <link rel="canonical" href="https://piyush2924.github.io/portfolio/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#e9eeea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f191e" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#work">Skip to projects</a>
+
+  <header class="site-head">
+    <a class="wordmark" href="#top">Piyush Sharma</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#map">Skill map</a></li>
+        <li><a href="#work">Projects</a></li>
+        <li><a href="#code">More code</a></li>
+        <li><a href="#about">About</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch theme">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7a5 5 0 0 1 0 10z" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <h1 id="hero-title">Piyush Sharma</h1>
+        <p class="lede">I build software that finds its way: drones searching a forest, algorithms racing through mazes, a globe you can fly across.</p>
+        <p class="sub">M.Tech student at MANIT Bhopal. B.Tech in Computer Science from VIT Bhopal. Four of my projects run live in the browser, and every one of them is open source.</p>
+        <p class="hero-links">
+          <a class="btn btn-solid" href="#work">See the projects</a>
+          <a class="btn" href="https://github.com/PiYuSh2924" rel="me">GitHub</a>
+          <a class="btn" href="https://www.linkedin.com/in/piyush-sharma-6a8541262/" rel="me">LinkedIn</a>
+        </p>
+        <p class="map-hint" id="map-hint">The skill map holds every skill I have and the projects that used them. Pick anything and a search spreads out from it, lighting up what it connects to.</p>
+      </div>
+
+      <div class="map" id="map" aria-labelledby="map-title">
+        <div class="map-bar">
+          <h2 id="map-title" class="map-title">Skill map <span class="map-count" id="map-count"></span></h2>
+          <label class="find">
+            <span class="visually-hidden">Find a skill or project</span>
+            <input id="find" type="search" placeholder="Find a skill or project" autocomplete="off" list="find-list" enterkeyhint="search">
+            <datalist id="find-list"></datalist>
+          </label>
+          <div class="views" role="tablist" aria-label="Map view">
+            <button role="tab" id="tab-graph" aria-controls="view-graph" aria-selected="true" data-view="graph">Graph</button>
+            <button role="tab" id="tab-tree" aria-controls="view-tree" aria-selected="false" data-view="tree" tabindex="-1">Tree</button>
+            <button role="tab" id="tab-evidence" aria-controls="view-evidence" aria-selected="false" data-view="evidence" tabindex="-1">Evidence</button>
+          </div>
+        </div>
+
+        <div class="map-filters">
+          <div class="chips" id="disc-filters" role="group" aria-label="Show disciplines"></div>
+          <div class="chips chips-more" role="group" aria-label="Show more">
+            <button type="button" class="chip chip-toggle" id="toggle-projects" aria-pressed="true">Projects</button>
+            <button type="button" class="chip chip-toggle" id="toggle-coursework" aria-pressed="true">Coursework</button>
+          </div>
+        </div>
+
+        <div class="map-body">
+          <div class="map-stage">
+            <div class="view view-graph" id="view-graph" role="tabpanel" aria-labelledby="tab-graph">
+              <canvas id="graph" tabindex="0" aria-label="Skill graph. Drag to pan, scroll or pinch to zoom, select a dot to see what it connects to. Arrow keys pan, plus and minus zoom, zero resets. The Tree tab lists the same content as text."></canvas>
+              <div class="graph-tools">
+                <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+                <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+                <button type="button" data-zoom="reset" aria-label="Fit the whole map">Fit</button>
+              </div>
+            </div>
+            <div class="view view-tree" id="view-tree" role="tabpanel" aria-labelledby="tab-tree" hidden></div>
+            <div class="view view-evidence" id="view-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden></div>
+          </div>
+          <aside class="inspector" id="inspector" aria-live="polite" aria-label="Selection details">
+            <div class="inspector-empty">
+              <h3>How to read it</h3>
+              <p>My projects run down the middle. Skills branch off to both sides, grouped by discipline, and a line means the project used that skill.</p>
+              <ul class="legend">
+                <li><span class="key key-skill"></span>Skill. The more projects use it, the bigger the dot.</li>
+                <li><span class="key key-course"></span>Learned in coursework</li>
+                <li><span class="key key-project"></span>Project</li>
+              </ul>
+              <p>Select anything to search outward from it. Try <a href="#skill=typescript">TypeScript</a>, <a href="#skill=graphsearch">graph search</a> or <a href="#project=wildlife">the drone project</a>.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="work" id="work" aria-labelledby="work-title">
+      <div class="section-head">
+        <h2 id="work-title">Projects</h2>
+        <p>Four things I built that you can open right now. Each one has a live demo, readable code, tests and a write-up below.</p>
+      </div>
+
+      <article class="project" id="project-wildlife" data-project="wildlife">
+        <figure class="project-media">
+          <img src="assets/img/wildlife.jpg" width="880" height="550" loading="lazy" decoding="async" alt="A simulated pine forest seen from above. A drone's flight path zigzags across the canopy, with pink markers on the animals it found and an inset camera view reading 11 of 16 found.">
+        </figure>
+        <div class="project-body">
+          <h3>Finding animals under the trees</h3>
+          <p class="tagline">Where should a drone look next? My M.Tech research: seven planners search simulated 3D forests with a camera and LiDAR to find animals hidden under the canopy.</p>
+          <ul class="facts">
+            <li><strong>560</strong> benchmark flights</li>
+            <li><strong>8</strong> conditions</li>
+            <li><strong>10</strong> forests, <strong>16</strong> animals</li>
+            <li><strong>52</strong> automated tests</li>
+          </ul>
+          <p class="actions">
+            <a class="btn btn-solid" href="https://piyush2924.github.io/NBV-Wildlife-Detection/">Open the 3D viewer</a>
+            <a class="btn" href="https://github.com/PiYuSh2924/NBV-Wildlife-Detection">Read the code</a>
+          </p>
+          <details class="writeup">
+            <summary>How it works</summary>
+            <h4>What it is</h4>
+            <p>A research simulator. A drone carrying a camera and a LiDAR flies over a procedurally built 3D forest. Animals are hidden under the trees, some of them walking, some in herds. After every view the drone has to decide where to look next, and the question is which strategy finds the most animals before the battery runs out.</p>
+            <h4>What I did</h4>
+            <ul>
+              <li>Built the forest, the sensors and the detector simulation in Python with Open3D, OpenCV, NumPy and Numba.</li>
+              <li>Wrote seven next-best-view planners, from a plain lawnmower sweep and a grid to belief-driven and coverage planners that keep a probability map of where animals could still be.</li>
+              <li>Benchmarked them over 560 flights in 8 conditions: the published setup, dense forest, herds, walking animals, a weak detector, noisy sensors, a short battery and all of them at once.</li>
+              <li>Made the results reproduce exactly from a published digest, guarded by 52 tests on GitHub Actions.</li>
+              <li>Built a three.js viewer that replays flights side by side and lets you fly the drone yourself.</li>
+            </ul>
+            <h4>Result</h4>
+            <p>On the published benchmark, average recall (the share of animals found):</p>
+            <figure class="recall">
+              <figcaption class="visually-hidden">Average recall by planner on the published benchmark</figcaption>
+              <ul>
+                <li style="--v:.54"><span>Lawnmower</span><b>0.54</b></li>
+                <li style="--v:.67"><span>Grid</span><b>0.67</b></li>
+                <li style="--v:.77"><span>Belief-driven</span><b>0.77</b></li>
+                <li style="--v:.90" class="best"><span>Coverage</span><b>0.90</b></li>
+              </ul>
+            </figure>
+          </details>
+          <div class="used">
+            <h4>Skills used</h4>
+            <ul class="skill-chips" data-skills-for="wildlife"></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="project" id="project-terrella" data-project="terrella">
+        <figure class="project-media">
+          <img src="assets/img/terrella.jpg" width="880" height="550" loading="lazy" decoding="async" alt="The Earth as a 3D globe over Asia at dusk: daylight over Africa and the Middle East, city lights across India and China on the night side, and satellites as white dots around the planet.">
+        </figure>
+        <div class="project-body">
+          <h3>Terrella</h3>
+          <p class="tagline">The Earth, live in 3D. Real sunlight and shadows, satellites in their actual orbits, today's earthquakes, directions, and a flight mode through real mountains.</p>
+          <p class="actions">
+            <a class="btn btn-solid" href="https://piyush2924.github.io/Interactive-3D-Map/">Open the globe</a>
+            <a class="btn" href="https://github.com/PiYuSh2924/Interactive-3D-Map">Read the code</a>
+          </p>
+          <details class="writeup">
+            <summary>How it works</summary>
+            <h4>What it is</h4>
+            <p>An interactive globe that runs in the browser with nothing to install. The day and night line follows the real sun, terrain casts shadows, and you can switch from looking at the planet to flying low through mountain valleys.</p>
+            <h4>What I did</h4>
+            <ul>
+              <li>Built it in TypeScript and React on Vite, with MapLibre GL and WebGL drawing the globe and terrain.</li>
+              <li>Computed satellite positions in the browser from orbital elements with satellite.js.</li>
+              <li>Pulled in live earthquake data and drew routes for directions between places.</li>
+              <li>Wrote a flight camera for the fly-through mode, and unit tests for the geometry, sun position and sharing code that run on every push.</li>
+            </ul>
+            <h4>Result</h4>
+            <p>A single page on GitHub Pages that shows the planet as it is right now, and a codebase where the maths is tested separately from the map.</p>
+          </details>
+          <div class="used">
+            <h4>Skills used</h4>
+            <ul class="skill-chips" data-skills-for="terrella"></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="project" id="project-reflex" data-project="reflex">
+        <figure class="project-media">
+          <img src="assets/img/reflex-blade.jpg" width="880" height="550" loading="lazy" decoding="async" alt="Reflex Blade gameplay: a glowing blade trail cuts across a dark screen, slicing a watermelon, an orange and a dragon fruit for +15, +10 and +20 points, with a bomb and a freeze power-up nearby.">
+        </figure>
+        <div class="project-body">
+          <h3>Reflex Blade</h3>
+          <p class="tagline">An arcade game you play with your bare hands. The webcam tracks your fingertip and turns it into a blade.</p>
+          <p class="actions">
+            <a class="btn btn-solid" href="https://piyush2924.github.io/reflex-blade/">Play it</a>
+            <a class="btn" href="https://github.com/PiYuSh2924/reflex-blade">Read the code</a>
+          </p>
+          <details class="writeup">
+            <summary>How it works</summary>
+            <h4>What it is</h4>
+            <p>A slicing game in a browser tab. MediaPipe finds your hand in the webcam feed, and your index fingertip becomes the blade. The video never leaves your device.</p>
+            <h4>What I did</h4>
+            <ul>
+              <li>Hooked up MediaPipe hand tracking and smoothed the fingertip with a One Euro filter, plus a little motion prediction so the blade does not trail behind your hand.</li>
+              <li>Drew every sprite procedurally on Canvas 2D and synthesised every sound with Web Audio. The game ships with zero asset files.</li>
+              <li>Added a per-device leaderboard, and tests with node:test that run on GitHub Actions.</li>
+            </ul>
+            <h4>Result</h4>
+            <p>A game that starts in a couple of seconds on any laptop with a webcam, and keeps the camera feed private by design.</p>
+          </details>
+          <div class="used">
+            <h4>Skills used</h4>
+            <ul class="skill-chips" data-skills-for="reflex"></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="project" id="project-pathfinder" data-project="pathfinder">
+        <figure class="project-media">
+          <img src="assets/img/pathfinder.jpg" width="880" height="550" loading="lazy" decoding="async" alt="Pathfinder: a grid map with dark walls and patches of mud. A search has spread outward from the start in shades of green and drawn a red route to the goal pin.">
+        </figure>
+        <div class="project-body">
+          <h3>Pathfinder</h3>
+          <p class="tagline">Draw a map and watch A*, Dijkstra, BFS and three other algorithms race across it.</p>
+          <p class="actions">
+            <a class="btn btn-solid" href="https://piyush2924.github.io/Path-Finding-Visualizer/">Draw a map</a>
+            <a class="btn" href="https://github.com/PiYuSh2924/Path-Finding-Visualizer">Read the code</a>
+          </p>
+          <details class="writeup">
+            <summary>How it works</summary>
+            <h4>What it is</h4>
+            <p>A visualizer for six search algorithms. You paint walls and mud, then watch each algorithm expand its frontier until it reaches the goal, or race them against each other on the same map.</p>
+            <h4>What I did</h4>
+            <ul>
+              <li>Wrote the search engine in TypeScript as its own tested module, separate from the React interface.</li>
+              <li>Added weighted terrain, so cost-aware algorithms like Dijkstra and A* visibly take different routes than BFS.</li>
+              <li>Made the route re-solve live while you drag the goal, rendered on Canvas.</li>
+              <li>Encoded maps into the URL so any map can be shared as a link.</li>
+            </ul>
+            <h4>Result</h4>
+            <p>A teaching tool that makes the difference between the algorithms obvious in seconds, backed by an engine with its own test suite.</p>
+          </details>
+          <div class="used">
+            <h4>Skills used</h4>
+            <ul class="skill-chips" data-skills-for="pathfinder"></ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="code" id="code" aria-labelledby="code-title">
+      <div class="section-head">
+        <h2 id="code-title">More code</h2>
+        <p>Smaller repositories, mostly backend and full-stack work.</p>
+      </div>
+      <ul class="repo-list">
+        <li id="project-playpause" data-project="playpause">
+          <h3><a href="https://github.com/PiYuSh2924/Play-Pause">Play-Pause</a></h3>
+          <p>A music app where you upload, search, like and play songs, with paid plans through Stripe.</p>
+          <ul class="skill-chips" data-skills-for="playpause"></ul>
+        </li>
+        <li id="project-gqlreact" data-project="gqlreact">
+          <h3><a href="https://github.com/PiYuSh2924/GraphQL-React">GraphQL-React</a></h3>
+          <p>An Apollo GraphQL server and a React client, both in TypeScript, backed by MongoDB.</p>
+          <ul class="skill-chips" data-skills-for="gqlreact"></ul>
+        </li>
+        <li id="project-graphql" data-project="graphql">
+          <h3><a href="https://github.com/PiYuSh2924/GraphQL">GraphQL servers</a></h3>
+          <p>GraphQL servers in Node.js: the basics first, then the same API on MongoDB.</p>
+          <ul class="skill-chips" data-skills-for="graphql"></ul>
+        </li>
+        <li id="project-auth" data-project="auth">
+          <h3><a href="https://github.com/PiYuSh2924/Authentication-Backend">Authentication backend</a></h3>
+          <p>An Express API with JWT login, admin roles, and image and video uploads. <a href="https://authentication-backend-lovat.vercel.app">Deployed on Vercel</a>.</p>
+          <ul class="skill-chips" data-skills-for="auth"></ul>
+        </li>
+        <li id="project-shell" data-project="shell">
+          <h3><a href="https://github.com/PiYuSh2924/Shell-Scripting-for-DevOps">Shell scripting for DevOps</a></h3>
+          <p>Shell scripts that automate deployment and routine operations work.</p>
+          <ul class="skill-chips" data-skills-for="shell"></ul>
+        </li>
+        <li id="project-metro" data-project="metro">
+          <h3><a href="https://github.com/PiYuSh2924/THE-METRO-APP">The Metro App</a> <span class="tag">contributed</span></h3>
+          <p>A Java program that finds shortest routes on the Delhi Metro using graphs, heaps, Dijkstra, DFS and BFS. I contributed to this project rather than starting it.</p>
+          <ul class="skill-chips" data-skills-for="metro"></ul>
+        </li>
+      </ul>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="section-head">
+        <h2 id="about-title">About</h2>
+      </div>
+      <div class="about-body">
+        <p>I like problems where a program has to search for something: a shorter route, a hidden animal, the next place to point a camera. Most of my work ends up as something you can open in a browser and poke at, because I think a demo explains a system better than a paragraph does. I also write the tests, the CI and the README, because a project that only runs on my laptop is not finished.</p>
+        <dl class="education">
+          <div>
+            <dt>M.Tech</dt>
+            <dd>Maulana Azad National Institute of Technology (MANIT), Bhopal. Research on next-best-view planning for drones that detect wildlife under forest canopy.</dd>
+          </div>
+          <div>
+            <dt>B.Tech, Computer Science</dt>
+            <dd>VIT Bhopal University.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <h2 id="contact-title">Get in touch</h2>
+      <p>The quickest way to reach me is a message on LinkedIn. Everything I have built is on GitHub.</p>
+      <p class="hero-links">
+        <a class="btn btn-solid" href="https://www.linkedin.com/in/piyush-sharma-6a8541262/" rel="me">Message me on LinkedIn</a>
+        <a class="btn" href="https://github.com/PiYuSh2924" rel="me">Browse my GitHub</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p>&copy; 2026 Piyush Sharma. Plain HTML, CSS and JavaScript. <a href="https://github.com/PiYuSh2924/portfolio">Source on GitHub</a>.</p>
+  </footer>
+</body>
+</html>
