@@ -1,4 +1,5 @@
 import { person, disciplines, projects, skills } from './data.js';
+import { esc, plural, discName, projectById, skillsFor, evLabel, treeHTML, chipsHTML, discFiltersHTML } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -26,9 +27,6 @@ function link(a, b, kind) {
   b.adj.push(a);
 }
 
-const discName = Object.fromEntries(disciplines.map((d) => [d.id, d.name]));
-const projectById = Object.fromEntries(projects.map((p) => [p.id, p]));
-const skillsFor = (pid) => skills.filter((s) => s.projects.includes(pid));
 
 const me = addNode({ key: 'me', type: 'me', label: person.name });
 for (const d of disciplines) addNode({ key: 'disc:' + d.id, type: 'disc', id: d.id, label: d.name });
@@ -267,6 +265,9 @@ function edgePath(e) {
   } else ctx.lineTo(bx, by);
 }
 
+let peekSet = null;
+let keyboardFocus = false;
+
 function draw() {
   if (!W || !H) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -274,18 +275,26 @@ function draw() {
   const { wave, selected: sel, intro } = state;
   const reached = (n) => !intro || (state.dist.get(n) ?? 99) <= wave;
 
+  // Hovering previews a node's direct neighbours before anything is clicked.
+  const peek = hover && hover !== sel && !intro ? new Set([hover, ...hover.adj.filter(isVisible)]) : null;
+  peekSet = peek;
+
   // Edges
   ctx.lineCap = 'round';
   const strong = [];
+  const peeked = [];
   for (const e of edges) {
     if (!isVisible(e.a) || !isVisible(e.b) || !reached(e.a) || !reached(e.b)) continue;
+    if (peek && (e.a === hover || e.b === hover) && e.kind !== 'trunk') { peeked.push(e); continue; }
     const da = state.dist.get(e.a), db = state.dist.get(e.b);
     let color = colors.line, width = e.kind === 'group' ? 1.5 : 1, alpha = 1;
+    if (e.kind === 'trunk') { color = colors.muted; width = 2.5; alpha = 0.35; }
+    else if (e.kind === 'used') alpha = peek && !sel ? 0.35 : 0.8;
     if (sel && !intro) {
       const lit = da !== undefined && db !== undefined && Math.max(da, db) <= wave && Math.abs(da - db) === 1;
       if (lit && Math.min(da, db) === 0) { strong.push(e); continue; }
       if (lit && Math.max(da, db) <= 2 && e.kind !== 'group') { color = colors.visited; alpha = 0.45; }
-      else alpha = 0.45;
+      else alpha = Math.min(alpha, 0.45);
     }
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
@@ -300,6 +309,13 @@ function draw() {
     edgePath(e);
     ctx.stroke();
   }
+  for (const e of peeked) {
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = colors.frontier;
+    ctx.lineWidth = 1.75;
+    edgePath(e);
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
 
   // Nodes
@@ -309,7 +325,8 @@ function draw() {
     const [x, y] = toScreen(n);
     if (x < -200 || y < -40 || x > W + 200 || y > H + 40) continue;
     const r = radius(n);
-    const a = alphaFor(n);
+    let a = alphaFor(n);
+    if (peek) a = peek.has(n) ? Math.max(a, 0.9) : sel ? a : 0.4;
     ctx.globalAlpha = a;
     drawNode(n, x, y, r);
 
@@ -325,6 +342,11 @@ function draw() {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = colors.frontier; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, r + 4.5, 0, Math.PI * 2); ctx.stroke();
+      if (keyboardFocus && document.activeElement === canvas) {
+        // The keyboard focus ring: a second, dashed ring outside the selection.
+        ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(x, y, r + 9, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      }
     } else if (n === hover) {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.5;
@@ -374,6 +396,7 @@ function labelPriority(n) {
   if (n === state.selected || n === hover) return 0;
   const d = state.dist.get(n);
   if (state.selected && !state.intro && d === 1) return 1;
+  if (peekSet && peekSet.has(n)) return 1;
   if (n.type === 'me' || n.type === 'disc') return 2;
   if (n.type === 'project') return n.data.featured ? 3 : 4;
   return 5 + (5 - Math.min(n.ev, 5)) * 0.1;
@@ -401,9 +424,17 @@ function drawLabels(list) {
     hitBoxes.push(box);
     if (l.a < 0.2) continue;
     ctx.globalAlpha = Math.max(l.a, 0.35);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = colors.surface;
-    ctx.strokeText(n.label, tx, ty);
+    if (n.type === 'project') {
+      // Project names sit on the trunk where the curves cross, so they get a solid backing.
+      ctx.fillStyle = colors.surface;
+      ctx.beginPath();
+      ctx.roundRect(tx - 5, ty - size / 2 - 3, w + 10, size + 6, 4);
+      ctx.fill();
+    } else {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = colors.surface;
+      ctx.strokeText(n.label, tx, ty);
+    }
     ctx.fillStyle = n.type === 'skill' && n.data.coursework && !n.ev ? colors.muted : colors.ink;
     ctx.fillText(n.label, tx, ty);
   }
@@ -457,6 +488,7 @@ let drag = null;
 let pinch = null;
 
 canvas.addEventListener('pointerdown', (e) => {
+  keyboardFocus = false;
   pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   if (compact) { drag = { x: e.offsetX, y: e.offsetY, moved: false }; return; }
   canvas.setPointerCapture(e.pointerId);
@@ -538,12 +570,16 @@ canvas.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { select(null, { push: true }); return; }
   if (e.key === 'n' || e.key === 'p' || e.key === 'Enter') {
     e.preventDefault();
+    keyboardFocus = true;
     const list = order();
     const i = list.indexOf(state.selected);
     const next = e.key === 'p' ? list[(i - 1 + list.length) % list.length] : list[(i + 1) % list.length];
     select(next, { push: true, center: true });
   }
 });
+
+canvas.addEventListener('focus', () => { if (state.selected) draw(); });
+canvas.addEventListener('blur', () => { if (state.selected) draw(); });
 
 document.querySelectorAll('.graph-tools button').forEach((b) => {
   b.addEventListener('click', () => {
@@ -558,6 +594,38 @@ document.querySelectorAll('.graph-tools button').forEach((b) => {
 
 const inspector = $('#inspector');
 const emptyInspector = inspector.innerHTML;
+const statusEl = $('#graph-status');
+
+// The empty details panel explains whichever view is showing.
+function emptyFor(view) {
+  if (view === 'tree') return `<div class="inspector-empty"><h3>How to read it</h3>
+    <p>Each discipline lists its skills. Under every skill are the projects that used it, so you can check the work behind each one.</p>
+    <p>Select a skill to see where it connects, or a project name to read about it.</p></div>`;
+  if (view === 'evidence') return `<div class="inspector-empty"><h3>How to read it</h3>
+    <p>Skills are sorted by how much work is behind them. Each square is one project that used the skill.</p>
+    <p>Select a skill to see where I used it, or a square to jump to that project on the map.</p></div>`;
+  return emptyInspector;
+}
+
+function announce(n) {
+  if (!n) { statusEl.textContent = 'Selection cleared.'; return; }
+  let text = n.label;
+  if (n.type === 'skill') text = `${n.data.name}, skill in ${discName[n.disc]}. ${evidenceText(n.data)}`;
+  else if (n.type === 'project') text = `${n.data.name}, project. Uses ${plural(skillsFor(n.id).length, 'skill')}.`;
+  else if (n.type === 'disc') text = `${n.label}, discipline.`;
+  else text = `${person.name}. Every project starts here.`;
+  statusEl.textContent = text;
+}
+
+// On a phone the map scrolls with the page, so bring the picked dot into view
+// above the details sheet.
+function revealOnPhone(n) {
+  if (!compact || state.view !== 'graph' || !n) return;
+  const rect = canvas.getBoundingClientRect();
+  const [, y] = toScreen(n);
+  const top = window.scrollY + rect.top + y - window.innerHeight * 0.28;
+  window.scrollTo({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
 const mapEl = $('#map');
 
 function hashFor(n) {
@@ -591,6 +659,7 @@ function select(n, { push = false, center = false } = {}) {
       const [x, y] = toScreen(n);
       if (x < 60 || y < 30 || x > W - 60 || y > H - 30) { cam.x = n.x; cam.y = n.y; draw(); }
     }
+    if (center) revealOnPhone(n);
   } else {
     cancelAnimationFrame(raf);
     state.dist = new Map();
@@ -600,10 +669,9 @@ function select(n, { push = false, center = false } = {}) {
   }
   renderInspector();
   markSelectedRows();
+  if (push || center) announce(n);
 }
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const plural = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
 
 function evidenceText(s) {
   if (s.everywhere) return 'Used in every repository.';
@@ -614,7 +682,7 @@ function evidenceText(s) {
 
 function renderInspector() {
   const n = state.selected;
-  if (!n) { inspector.innerHTML = emptyInspector; return; }
+  if (!n) { inspector.innerHTML = emptyFor(state.view); return; }
   let html = '';
   if (n.type === 'skill') {
     const s = n.data;
@@ -665,7 +733,7 @@ function applyHash(scroll) {
   const n = nodeFromHash(location.hash);
   if (!n) return false;
   select(n, { center: true });
-  if (scroll) {
+  if (scroll && (!compact || state.view !== 'graph')) {
     const r = mapEl.getBoundingClientRect();
     if (r.bottom < 80 || r.top > window.innerHeight * 0.6) mapEl.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
   }
@@ -690,7 +758,7 @@ window.addEventListener('hashchange', () => {
 /* ---------- Filters ---------- */
 
 const discWrap = $('#disc-filters');
-discWrap.innerHTML = disciplines.map((d) => `<button type="button" class="chip" data-disc="${d.id}" aria-pressed="true"><span class="dot"></span>${esc(d.name)}</button>`).join('');
+if (!discWrap.children.length) discWrap.innerHTML = discFiltersHTML();
 
 function syncFilters() {
   discWrap.querySelectorAll('[data-disc]').forEach((b) => b.setAttribute('aria-pressed', String(state.discs.has(b.dataset.disc))));
@@ -752,18 +820,9 @@ findInput.addEventListener('input', () => findInput.setCustomValidity(''));
 
 const treeView = $('#view-tree');
 const evView = $('#view-evidence');
-const evLabel = (s) => s.everywhere ? 'every repository' : s.coursework && !s.projects.length ? 'coursework'
-  : s.coursework ? 'coursework, ' + plural(s.projects.length, 'project') : plural(s.projects.length, 'project');
 
 function renderTree() {
-  treeView.innerHTML = disciplines.filter((d) => state.discs.has(d.id)).map((d) => {
-    const list = skills.filter((s) => s.disc === d.id && isVisible(byId.get('skill:' + s.id)));
-    return `<section class="tree-group"><h3>${esc(d.name)}<small>${plural(list.length, 'skill')}</small></h3><ul>${list.map((s) => `
-      <li class="tree-skill" data-key="skill:${s.id}">
-        <button type="button" data-select="skill:${s.id}">${esc(s.name)}</button><span class="meta">${evLabel(s)}</span>
-        ${s.projects.length && state.showProjects ? `<ul>${s.projects.map((id) => `<li><a href="#project-${id}">${esc(projectById[id].name)}</a></li>`).join('')}</ul>` : ''}
-      </li>`).join('')}</ul></section>`;
-  }).join('') || '<p class="ev-note">Every discipline is switched off. Turn one back on above.</p>';
+  treeView.innerHTML = treeHTML(state);
   markSelectedRows();
 }
 
@@ -774,7 +833,7 @@ function renderEvidence() {
   evView.innerHTML = `<p class="ev-note">No self-ratings. Each square is a project on this page that used the skill, so a longer row means more shipped work behind it. Dashed squares are coursework.</p>
     <ul class="ev-list">${list.map((s) => `
       <li class="ev-row" data-key="skill:${s.id}">
-        <button type="button" class="ev-name" data-select="skill:${s.id}">${esc(s.name)}</button>
+        <a class="ev-name" href="#skill=${s.id}">${esc(s.name)}</a>
         <span class="ev-cells">${s.projects.map((id) => `<a href="#project=${id}" title="${esc(projectById[id].name)}" aria-label="${esc(projectById[id].name)}"></a>`).join('')}${s.coursework ? '<span class="ev-course" aria-hidden="true"></span>' : ''}<span class="ev-text">${evLabel(s)}</span></span>
       </li>`).join('')}</ul>`;
   markSelectedRows();
@@ -785,12 +844,6 @@ function markSelectedRows() {
   document.querySelectorAll('[data-key]').forEach((el) => el.classList.toggle('is-selected', el.dataset.key === key));
 }
 
-for (const v of [treeView, evView]) {
-  v.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-select]');
-    if (b) select(byId.get(b.dataset.select), { push: true });
-  });
-}
 
 /* ---------- View tabs ---------- */
 
@@ -805,6 +858,7 @@ function setView(view, focus) {
     document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
     if (on && focus) t.focus();
   }
+  if (!state.selected) renderInspector();
   if (view === 'graph') resize();
   else {
     const row = (view === 'tree' ? treeView : evView).querySelector('.is-selected');
@@ -822,7 +876,7 @@ tabs.forEach((t, i) => {
 /* ---------- Skill chips on the project write-ups ---------- */
 
 document.querySelectorAll('[data-skills-for]').forEach((ul) => {
-  ul.innerHTML = skillsFor(ul.dataset.skillsFor).map((s) => `<li><a href="#skill=${s.id}">${esc(s.name)}</a></li>`).join('');
+  ul.innerHTML = chipsHTML(ul.dataset.skillsFor);
 });
 
 $('#map-count').textContent = `${skills.length} skills, ${projects.length} projects`;
