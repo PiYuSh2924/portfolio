@@ -15,30 +15,32 @@ export const skillsFor = (pid) => skills.filter((s) => s.projects.includes(pid))
 export const evLabel = (s) => s.everywhere ? 'every repository' : s.coursework && !s.projects.length ? 'coursework'
   : s.coursework ? 'coursework, ' + plural(s.projects.length, 'project') : plural(s.projects.length, 'project');
 
-const allOn = { discs: new Set(disciplines.map((d) => d.id)), showProjects: true, showCoursework: true };
+const dots = (s) => s.everywhere ? '<span class="ev ev-text">every repo</span>'
+  : !s.projects.length ? '<span class="ev ev-text">coursework</span>'
+  : `<span class="ev" aria-hidden="true">${'<i></i>'.repeat(Math.min(s.projects.length, 4))}</span>`;
 
-// The tree view: every skill grouped by discipline, with the projects that used it.
-export function treeHTML(opts = allOn) {
-  const { discs, showProjects, showCoursework } = opts;
-  return disciplines.filter((d) => discs.has(d.id)).map((d) => {
-    const list = skills.filter((s) => s.disc === d.id && (showCoursework || !s.coursework));
-    return `<section class="tree-group" aria-labelledby="tree-${d.id}">
-  <h3 id="tree-${d.id}">${esc(d.name)} <small>${plural(list.length, 'skill')}</small></h3>
+// The skill tree: one branch per discipline, one leaf per skill. Each leaf
+// can open to show the projects that used it.
+export function treeHTML() {
+  return disciplines.map((d) => {
+    const list = skills.filter((s) => s.disc === d.id);
+    return `<section class="branch" aria-labelledby="branch-${d.id}">
+  <h3 id="branch-${d.id}">${esc(d.name)}</h3>
   <ul>${list.map((s) => `
-    <li class="tree-skill" data-key="skill:${s.id}"><a class="tree-name" href="#skill=${s.id}">${esc(s.name)}</a> <span class="meta">${evLabel(s)}</span>${s.projects.length && showProjects ? `
-      <ul>${s.projects.map((id) => `<li><a href="#project-${id}">${esc(projectById[id].name)}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}
+    <li class="leaf${s.coursework && !s.projects.length ? ' is-coursework' : ''}" id="skill-${s.id}" data-skill="${s.id}" data-projects="${s.projects.join(' ')}">
+      <button type="button" class="leaf-btn" aria-expanded="false" aria-controls="used-${s.id}"><span class="leaf-name">${esc(s.short || s.name)}</span>${dots(s)}<span class="visually-hidden">, ${evLabel(s)}</span></button>
+      <p class="leaf-used" id="used-${s.id}" hidden>${s.projects.length
+        ? (s.short ? esc(s.name) + '. ' : '') + 'Used in ' + s.projects.map((id) => `<a href="#project-${id}">${esc(projectById[id].name)}</a>`).join(', ') + '.'
+        : s.everywhere ? 'Used in every repository here.' : 'Learned in coursework, not yet in a public project.'}</p>
+    </li>`).join('')}
   </ul>
 </section>`;
-  }).join('\n') || '<p class="ev-note">Every discipline is switched off. Turn one back on above.</p>';
+  }).join('\n');
 }
 
-// The discipline filter buttons above the map.
-export function discFiltersHTML() {
-  return disciplines.map((d) => `<button type="button" class="chip" data-disc="${d.id}" aria-pressed="true"><span class="dot"></span>${esc(d.name)}</button>`).join('');
-}
-
-export function chipsHTML(pid) {
-  return skillsFor(pid).map((s) => `<li><a href="#skill=${s.id}">${esc(s.name)}</a></li>`).join('');
+// Options for the "skills used by" picker above the tree.
+export function projectOptionsHTML() {
+  return '<option value="">Every project</option>' + projects.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
 }
 
 // Structured data for search engines: the page, the person and the projects.
